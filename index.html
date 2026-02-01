@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego Parejitas - Animales y Plantas</title>
+    <style>
+        :root {
+            --bg-color: #f0f9ff;
+            --card-back: #6c5ce7;
+            --card-front: #ffffff;
+            --accent: #00b894;
+            --text: #2d3436;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: var(--text);
+        }
+
+        h1 { margin-top: 20px; color: #6c5ce7; text-transform: uppercase; letter-spacing: 2px; }
+
+        .stats {
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: flex;
+            gap: 20px;
+        }
+
+        .game-container {
+            display: grid;
+            grid-template-columns: repeat(4, 100px);
+            grid-gap: 15px;
+            perspective: 1000px;
+        }
+
+        .card {
+            width: 100px;
+            height: 100px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.5s;
+            cursor: pointer;
+        }
+
+        .card.flipped { transform: rotateY(180deg); }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        .card-back {
+            background-color: var(--card-back);
+            color: white;
+        }
+
+        .card-front {
+            background-color: var(--card-front);
+            transform: rotateY(180deg);
+            border: 3px solid var(--card-back);
+        }
+
+        /* Modal de Clasificación */
+        #modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+            z-index: 10;
+        }
+
+        #overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 5;
+        }
+
+        button {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+
+        button:hover { opacity: 0.9; }
+    </style>
+</head>
+<body>
+
+    <h1>🐾 PAREJITAS 🌿</h1>
+
+    <div class="stats">
+        <div>Tiempo: <span id="seconds">0</span>s</div>
+        <div>Movimientos: <span id="moves">0</span></div>
+    </div>
+
+    <div class="game-container" id="gameBoard">
+        </div>
+
+    <div id="overlay"></div>
+    <div id="modal">
+        <h2>¡Felicidades! 🎉</h2>
+        <p id="final-stats"></p>
+        <button onclick="resetGame()">Jugar de nuevo</button>
+    </div>
+
+    <script>
+        const emojis = ['🐶', '🐱', '🐼', '🦁', '🌵', '🌻', '🌲', '🍎'];
+        const items = [...emojis, ...emojis]; // 8 parejas = 16 fichas
+        let flippedCards = [];
+        let matchedPairs = 0;
+        let moves = 0;
+        let timer = null;
+        let seconds = 0;
+        let gameActive = false;
+
+        const gameBoard = document.getElementById('gameBoard');
+        const movesDisplay = document.getElementById('moves');
+        const timeDisplay = document.getElementById('seconds');
+
+        function shuffle(array) {
+            return array.sort(() => Math.random() - 0.5);
+        }
+
+        function createBoard() {
+            gameBoard.innerHTML = '';
+            const shuffledItems = shuffle(items);
+            shuffledItems.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.value = item;
+                card.innerHTML = `
+                    <div class="card-face card-back">?</div>
+                    <div class="card-face card-front">${item}</div>
+                `;
+                card.addEventListener('click', flipCard);
+                gameBoard.appendChild(card);
+            });
+        }
+
+        function flipCard() {
+            if (!gameActive) startTimer();
+            if (flippedCards.length < 2 && !this.classList.contains('flipped')) {
+                this.classList.add('flipped');
+                flippedCards.push(this);
+
+                if (flippedCards.length === 2) {
+                    moves++;
+                    movesDisplay.innerText = moves;
+                    checkMatch();
+                }
+            }
+        }
+
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+            if (card1.dataset.value === card2.dataset.value) {
+                matchedPairs++;
+                flippedCards = [];
+                if (matchedPairs === emojis.length) endGame();
+            } else {
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    flippedCards = [];
+                }, 1000);
+            }
+        }
+
+        function startTimer() {
+            gameActive = true;
+            timer = setInterval(() => {
+                seconds++;
+                timeDisplay.innerText = seconds;
+            }, 1000);
+        }
+
+        function endGame() {
+            clearInterval(timer);
+            const score = Math.max(1000 - (seconds * 5) - (moves * 10), 100);
+            document.getElementById('final-stats').innerText = 
+                `Completado en ${seconds} segundos con ${moves} movimientos.\nTu puntuación: ${score} pts`;
+            document.getElementById('modal').style.display = 'block';
+            document.getElementById('overlay').style.display = 'block';
+        }
+
+        function resetGame() {
+            seconds = 0;
+            moves = 0;
+            matchedPairs = 0;
+            gameActive = false;
+            flippedCards = [];
+            timeDisplay.innerText = "0";
+            movesDisplay.innerText = "0";
+            document.getElementById('modal').style.display = 'none';
+            document.getElementById('overlay').style.display = 'none';
+            clearInterval(timer);
+            createBoard();
+        }
+
+        // Iniciar al cargar
+        createBoard();
+    </script>
+</body>
+</html>
